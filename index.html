@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Nitro Car Game</title>
+<style>
+  body { margin:0; background:#111; font-family:Arial; }
+
+  canvas { display:block; margin:auto; background:#333; }
+
+  #menu {
+    position:absolute;
+    top:0; left:0;
+    width:100%; height:100%;
+    background:rgba(0,0,0,0.85);
+    color:white;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+  }
+
+  button {
+    padding:10px 20px;
+    font-size:18px;
+    cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>🚗 Nitro Car Game</h1>
+  <button onclick="startGame()">Play</button>
+</div>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<script>
+let canvas = document.getElementById("game");
+let ctx = canvas.getContext("2d");
+let menu = document.getElementById("menu");
+
+let lanes = [100,180,260];
+
+let player, enemies, score, speed, lineOffset, anim;
+let nitro = false;
+let running = false;
+
+// 🚀 START GAME
+function startGame(){
+  menu.style.display = "none";
+  resetGame();
+  running = true;
+  loop();
+}
+
+// 🔄 RESET
+function resetGame(){
+  player = { lane:1, y:500 };
+  enemies = [];
+  score = 0;
+  speed = 5;
+  lineOffset = 0;
+  anim = 0;
+  nitro = false;
+}
+
+// 🎮 controls
+document.addEventListener("keydown",(e)=>{
+  if(!running) return;
+
+  if(e.key==="ArrowLeft" && player.lane>0) player.lane--;
+  if(e.key==="ArrowRight" && player.lane<2) player.lane++;
+
+  if(e.key===" ") nitro = true;
+});
+
+document.addEventListener("keyup",(e)=>{
+  if(e.key===" ") nitro = false;
+});
+
+// 🚗 enemy spawn
+function spawnEnemy(){
+  enemies.push({
+    lane: Math.floor(Math.random()*3),
+    y: -100
+  });
+}
+
+// 💥 collision
+function hit(a,b){
+  return a.lane===b.lane && a.y < b.y+70 && a.y+70 > b.y;
+}
+
+// 🚗 car
+function drawCar(x,y,color){
+  anim += 0.2;
+
+  ctx.fillStyle=color;
+  ctx.fillRect(x,y,40,70);
+
+  ctx.fillStyle="black";
+  ctx.fillRect(x+5,y+10,30,40);
+}
+
+// 🛣 road
+function road(){
+  ctx.fillStyle="white";
+  for(let i=0;i<600;i+=40){
+    ctx.fillRect(195,i+lineOffset,10,20);
+  }
+
+  lineOffset += speed;
+  if(lineOffset>40) lineOffset=0;
+}
+
+// 🎮 GAME LOOP
+function loop(){
+  if(!running) return;
+
+  ctx.clearRect(0,0,400,600);
+
+  road();
+
+  let currentSpeed = nitro ? speed + 4 : speed;
+
+  let px = lanes[player.lane];
+
+  drawCar(px, player.y, nitro ? "orange" : "red");
+
+  for(let i=0;i<enemies.length;i++){
+    let e = enemies[i];
+    e.y += currentSpeed;
+
+    drawCar(lanes[e.lane], e.y, "blue");
+
+    if(hit(player,e)){
+      running = false;
+      menu.style.display = "flex"; // 🔄 back to menu
+      return;
+    }
+
+    if(e.y > 600){
+      enemies.splice(i,1);
+      score++;
+      i--;
+
+      if(score % 5 === 0) speed += 0.5;
+    }
+  }
+
+  ctx.fillStyle="white";
+  ctx.font="20px Arial";
+  ctx.fillText("Score: "+score,10,30);
+
+  if(nitro){
+    ctx.fillText("NITRO!",300,30);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// spawn enemies
+setInterval(()=>{
+  if(running) spawnEnemy();
+},800);
+</script>
+
+</body>
+</html>
