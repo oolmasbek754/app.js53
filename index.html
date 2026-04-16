@@ -2,11 +2,15 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Nitro Car Game</title>
+<title>Pro Nitro Car Game</title>
 <style>
   body { margin:0; background:#111; font-family:Arial; }
 
-  canvas { display:block; margin:auto; background:#333; }
+  canvas {
+    display:block;
+    margin:auto;
+    background:#222;
+  }
 
   #menu {
     position:absolute;
@@ -31,6 +35,7 @@
 
 <div id="menu">
   <h1>🚗 Nitro Car Game</h1>
+  <p>High Score: <span id="hs">0</span></p>
   <button onclick="startGame()">Play</button>
 </div>
 
@@ -40,14 +45,17 @@
 let canvas = document.getElementById("game");
 let ctx = canvas.getContext("2d");
 let menu = document.getElementById("menu");
+let hsText = document.getElementById("hs");
+
+let highScore = localStorage.getItem("hs") || 0;
+hsText.innerText = highScore;
 
 let lanes = [100,180,260];
 
-let player, enemies, score, speed, lineOffset, anim;
-let nitro = false;
+let player, enemies, obstacles, score, speed, lineOffset;
 let running = false;
 
-// 🚀 START GAME
+// 🚀 start
 function startGame(){
   menu.style.display = "none";
   resetGame();
@@ -55,15 +63,14 @@ function startGame(){
   loop();
 }
 
-// 🔄 RESET
+// 🔄 reset
 function resetGame(){
   player = { lane:1, y:500 };
   enemies = [];
+  obstacles = [];
   score = 0;
   speed = 5;
   lineOffset = 0;
-  anim = 0;
-  nitro = false;
 }
 
 // 🎮 controls
@@ -72,12 +79,6 @@ document.addEventListener("keydown",(e)=>{
 
   if(e.key==="ArrowLeft" && player.lane>0) player.lane--;
   if(e.key==="ArrowRight" && player.lane<2) player.lane++;
-
-  if(e.key===" ") nitro = true;
-});
-
-document.addEventListener("keyup",(e)=>{
-  if(e.key===" ") nitro = false;
 });
 
 // 🚗 enemy spawn
@@ -88,6 +89,14 @@ function spawnEnemy(){
   });
 }
 
+// 🚧 obstacle spawn
+function spawnObstacle(){
+  obstacles.push({
+    lane: Math.floor(Math.random()*3),
+    y: -150
+  });
+}
+
 // 💥 collision
 function hit(a,b){
   return a.lane===b.lane && a.y < b.y+70 && a.y+70 > b.y;
@@ -95,8 +104,6 @@ function hit(a,b){
 
 // 🚗 car
 function drawCar(x,y,color){
-  anim += 0.2;
-
   ctx.fillStyle=color;
   ctx.fillRect(x,y,40,70);
 
@@ -104,18 +111,28 @@ function drawCar(x,y,color){
   ctx.fillRect(x+5,y+10,30,40);
 }
 
-// 🛣 road
+// 🌆 road + city
 function road(){
+  // road
+  ctx.fillStyle="#555";
+  ctx.fillRect(70,0,260,600);
+
+  // lane lines
   ctx.fillStyle="white";
   for(let i=0;i<600;i+=40){
-    ctx.fillRect(195,i+lineOffset,10,20);
+    ctx.fillRect(195,i+lineOffset,5,20);
   }
 
   lineOffset += speed;
   if(lineOffset>40) lineOffset=0;
+
+  // city buildings 🌆
+  ctx.fillStyle="#333";
+  ctx.fillRect(0,0,60,600);
+  ctx.fillRect(340,0,60,600);
 }
 
-// 🎮 GAME LOOP
+// 🎮 loop
 function loop(){
   if(!running) return;
 
@@ -123,21 +140,19 @@ function loop(){
 
   road();
 
-  let currentSpeed = nitro ? speed + 4 : speed;
-
   let px = lanes[player.lane];
 
-  drawCar(px, player.y, nitro ? "orange" : "red");
+  drawCar(px, player.y, "red");
 
+  // enemies
   for(let i=0;i<enemies.length;i++){
     let e = enemies[i];
-    e.y += currentSpeed;
+    e.y += speed;
 
     drawCar(lanes[e.lane], e.y, "blue");
 
     if(hit(player,e)){
-      running = false;
-      menu.style.display = "flex"; // 🔄 back to menu
+      gameOver();
       return;
     }
 
@@ -150,21 +165,58 @@ function loop(){
     }
   }
 
+  // obstacles 🚧
+  for(let i=0;i<obstacles.length;i++){
+    let o = obstacles[i];
+    o.y += speed;
+
+    ctx.fillStyle="yellow";
+    ctx.fillRect(lanes[o.lane], o.y, 40, 70);
+
+    if(hit(player,o)){
+      gameOver();
+      return;
+    }
+
+    if(o.y > 600){
+      obstacles.splice(i,1);
+      i--;
+    }
+  }
+
   ctx.fillStyle="white";
   ctx.font="20px Arial";
   ctx.fillText("Score: "+score,10,30);
 
-  if(nitro){
-    ctx.fillText("NITRO!",300,30);
-  }
+  ctx.fillText("High: "+highScore,10,55);
 
   requestAnimationFrame(loop);
 }
 
-// spawn enemies
+// 💀 game over
+function gameOver(){
+  running = false;
+
+  if(score > highScore){
+    highScore = score;
+    localStorage.setItem("hs", highScore);
+  }
+
+  hsText.innerText = highScore;
+
+  setTimeout(()=>{
+    menu.style.display = "flex";
+  },800);
+}
+
+// spawn timers
 setInterval(()=>{
   if(running) spawnEnemy();
-},800);
+},900);
+
+setInterval(()=>{
+  if(running) spawnObstacle();
+},1500);
 </script>
 
 </body>
